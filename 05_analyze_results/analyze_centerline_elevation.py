@@ -167,11 +167,11 @@ def process_centerline(centerline_path, output_dir):
         percentile=99  # Top 1% of gradient changes
     )
 
-    # Further filter to top 1% of identified knickpoints
+    # Further filter to top 10% of identified knickpoints (99.90th percentile overall)
     if len(knickpoints_all) > 0:
-        n_keep = max(1, int(len(knickpoints_all) * 0.01))  # Top 1%, minimum 1
+        n_keep = max(1, int(len(knickpoints_all) * 0.10))  # Top 10%, minimum 1
         knickpoints = knickpoints_all.nlargest(n_keep, 'gradient_change')
-        print(f"  Found {len(knickpoints_all)} potential knickpoints, keeping top {len(knickpoints)} (1%)")
+        print(f"  Found {len(knickpoints_all)} potential knickpoints, keeping top {len(knickpoints)} (10%)")
         for _, kp in knickpoints.head(5).iterrows():
             print(f"    Station {kp.station_m:.0f} m: gradient change = {kp.gradient_change:.5f}")
     else:
@@ -349,7 +349,46 @@ def process_centerline(centerline_path, output_dir):
     plt.savefig(gradient_file, dpi=300, bbox_inches='tight')
     print(f"  Gradient plot: {gradient_file}")
     plt.close()
-    
+
+    # Figure 3: Gradient vs Boulder Density scatter plot
+    if boulder_density is not None:
+        fig, ax = plt.subplots(figsize=(8, 6))
+
+        # Merge gradient with boulder density
+        df_binned = df.copy()
+        df_binned['bin'] = (df_binned['distance_m'] // bin_size) * bin_size
+        df_merged = df_binned.merge(boulder_density, left_on='bin', right_on='distance_m', how='inner', suffixes=('', '_boulder'))
+
+        # Get one point per bin (use mean gradient for each bin)
+        df_binned_stats = df_merged.groupby('bin').agg({
+            'gradient_abs': 'mean',
+            'before': 'first',
+            'after': 'first'
+        }).reset_index()
+
+        # Plot before and after as different series
+        ax.scatter(df_binned_stats['gradient_abs'], df_binned_stats['before'],
+                  alpha=0.5, s=30, c='#3182bd', label='Before', edgecolors='none')
+        ax.scatter(df_binned_stats['gradient_abs'], df_binned_stats['after'],
+                  alpha=0.5, s=30, c='#e6550d', label='After', edgecolors='none')
+
+        ax.set_xlabel('Channel Gradient (m/m)', fontsize=12)
+        ax.set_ylabel(f'Boulders per {bin_size}m', fontsize=12)
+        ax.set_title('Boulder Density vs Channel Gradient', fontsize=14, fontweight='bold')
+        ax.legend(loc='best', fontsize=10)
+        ax.grid(True, alpha=0.3)
+
+        # Set x-axis to log scale if gradient range is large
+        grad_range = df_binned_stats['gradient_abs'].max() / df_binned_stats['gradient_abs'].min()
+        if grad_range > 10:
+            ax.set_xscale('log')
+
+        plt.tight_layout()
+        density_gradient_file = figures_dir / "density_vs_gradient.png"
+        plt.savefig(density_gradient_file, dpi=300, bbox_inches='tight')
+        print(f"  Density vs gradient plot: {density_gradient_file}")
+        plt.close()
+
     # Summary statistics by reach
     print("\n[7] Computing reach statistics...")
     reach_length = 500  # meters
