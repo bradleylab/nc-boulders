@@ -1,0 +1,12 @@
+metric,value
+Total boulders (before),420
+Total boulders (after),4022
+Matched pairs,326
+Stationary (disp < 0.5m),8
+Moved (disp >= 0.5m),318
+Percent moved,97.5
+Mean displacement (m),2.61
+Median displacement (m),1.95
+Max displacement (m),9.38
+Appeared (new in after),3783
+Disappeared (missing in after),94
