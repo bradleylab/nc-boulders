@@ -199,9 +199,10 @@ def process_centerline(centerline_path, output_dir):
 
     # Try to load boulder data for density coloring
     boulder_density = None
-    boulder_file = output_dir / "boulder_detections_processed.csv"
+    boulder_file = tables_dir / "boulder_detections_processed.csv"
     if boulder_file.exists():
         try:
+            print(f"  Loading boulder data from: {boulder_file}")
             boulders = pd.read_csv(boulder_file)
             # Compute density per bin (using same bin size as gradient plot)
             bin_size = 100  # meters
@@ -226,8 +227,13 @@ def process_centerline(centerline_path, output_dir):
                 boulder_density_pivot = boulder_density.pivot(index='distance_m', columns='period', values='n_boulders').reset_index()
                 boulder_density_pivot.columns.name = None
                 boulder_density = boulder_density_pivot
+                print(f"  ✓ Boulder density computed for {len(boulder_density)} distance bins")
+            else:
+                print("  Warning: No boulder density data found")
         except Exception as e:
             print(f"    Note: Could not load boulder data for density coloring: {e}")
+    else:
+        print(f"  Note: Boulder data file not found at {boulder_file}")
 
     # Create figure
     fig = plt.figure(figsize=(14, 8))
