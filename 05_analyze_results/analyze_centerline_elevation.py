@@ -161,17 +161,21 @@ def process_centerline(centerline_path, output_dir):
     
     # Identify knickpoints
     print("\n[4] Identifying knickpoints...")
-    knickpoints = identify_knickpoints(
+    knickpoints_all = identify_knickpoints(
         df.distance_m.values,
         df.gradient.values,
         percentile=99  # Top 1% of gradient changes
     )
-    
-    if len(knickpoints) > 0:
-        print(f"  Found {len(knickpoints)} potential knickpoints:")
+
+    # Further filter to top 1% of identified knickpoints
+    if len(knickpoints_all) > 0:
+        n_keep = max(1, int(len(knickpoints_all) * 0.01))  # Top 1%, minimum 1
+        knickpoints = knickpoints_all.nlargest(n_keep, 'gradient_change')
+        print(f"  Found {len(knickpoints_all)} potential knickpoints, keeping top {len(knickpoints)} (1%)")
         for _, kp in knickpoints.head(5).iterrows():
             print(f"    Station {kp.station_m:.0f} m: gradient change = {kp.gradient_change:.5f}")
     else:
+        knickpoints = knickpoints_all
         print("  No major knickpoints detected")
     
     # Export processed data
