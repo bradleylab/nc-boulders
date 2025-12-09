@@ -75,14 +75,14 @@ def compute_gradient(distance, elevation, window=11):
     return gradient, elev_smooth
 
 
-def identify_knickpoints(distance, gradient, percentile=99):
+def identify_knickpoints(distance, gradient, threshold=0.2):
     """
-    Identify knickpoints (breaks in slope).
+    Identify knickpoints (breaks in slope) using a fixed threshold.
 
     Args:
         distance: Distance along channel (m)
         gradient: Channel gradient (m/m)
-        percentile: Percentile threshold for gradient change (default 99 = top 1%)
+        threshold: Minimum gradient change (m/m²) to be considered a knickpoint (default 0.3)
 
     Returns:
         DataFrame of knickpoint locations
@@ -90,10 +90,7 @@ def identify_knickpoints(distance, gradient, percentile=99):
     # Compute second derivative of elevation
     grad_change = np.abs(np.gradient(gradient, distance))
 
-    # Use percentile-based threshold
-    threshold = np.percentile(grad_change, percentile)
-
-    # Find peaks
+    # Find peaks above fixed threshold
     knickpoints = []
     for i in range(1, len(grad_change) - 1):
         if (grad_change[i] > threshold and
@@ -161,22 +158,18 @@ def process_centerline(centerline_path, output_dir):
     
     # Identify knickpoints
     print("\n[4] Identifying knickpoints...")
-    knickpoints_all = identify_knickpoints(
+    knickpoints = identify_knickpoints(
         df.distance_m.values,
         df.gradient.values,
-        percentile=99  # Top 1% of gradient changes
+        threshold=0.2  # Fixed threshold: gradient change > 0.2 m/m²
     )
 
-    # Further filter to top 10% of identified knickpoints (99.90th percentile overall)
-    if len(knickpoints_all) > 0:
-        n_keep = max(1, int(len(knickpoints_all) * 0.10))  # Top 10%, minimum 1
-        knickpoints = knickpoints_all.nlargest(n_keep, 'gradient_change')
-        print(f"  Found {len(knickpoints_all)} potential knickpoints, keeping top {len(knickpoints)} (10%)")
-        for _, kp in knickpoints.head(5).iterrows():
+    if len(knickpoints) > 0:
+        print(f"  Found {len(knickpoints)} knickpoints (gradient change > 0.2 m/m²)")
+        for _, kp in knickpoints.head(10).iterrows():
             print(f"    Station {kp.station_m:.0f} m: gradient change = {kp.gradient_change:.5f}")
     else:
-        knickpoints = knickpoints_all
-        print("  No major knickpoints detected")
+        print("  No knickpoints detected above threshold (0.2 m/m²)")
     
     # Export processed data
     print("\n[5] Exporting data...")
