@@ -32,6 +32,7 @@ nohup.out
 .DS_Store
 *.swp
 *.swo
+= client.list_rasters(folder_id=None)
 
 # Python cache
 __pycache__/
